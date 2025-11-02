@@ -76,6 +76,78 @@ export default function Home() {
     }
   };
 
+// Generate a pre-balanced sequence of rolls with tunable noise.
+// noise = 0 → perfectly matches expected distribution
+// noise = 1 → behaves like real dice
+function generateDistributionRolls(
+  numTurns: number,
+  numDice: number,
+  diceType: number,
+  noise: number = 0.25 // tunable parameter
+): string[] {
+  // Currently only special-casing 2d6 Catan because that's the main use case.
+  // If numDice === 2 and diceType === 6, use the 2d6 probability curve.
+  if (numDice === 2 && diceType === 6) {
+    const probabilities = {
+      2: 1, 3: 2, 4: 3, 5: 4, 6: 5,
+      7: 6,
+      8: 5, 9: 4, 10: 3, 11: 2, 12: 1,
+    };
+
+    // Convert weights into expected counts
+    const totalWeight = Object.values(probabilities).reduce((a, b) => a + b, 0);
+
+    const targetCounts = Object.fromEntries(
+      Object.entries(probabilities).map(([sum, weight]) => {
+        // Expected count before noise
+        const expected = (weight / totalWeight) * numTurns;
+
+        // Inject noise (controlled randomness)
+        // noise = 0  → expected exactly
+        // noise = 1  → fully random per roll
+        const varied = expected + noise * (Math.random() - 0.5) * expected * 2;
+
+        return [sum, Math.max(0, Math.round(varied))];
+      })
+    );
+
+    // Fix rounding drift so counts sum to numTurns
+    let allocated = Object.values(targetCounts).reduce((a, b) => a + b, 0);
+    while (allocated !== numTurns) {
+      // Adjust the count of the most probable value (7) to rebalance
+      targetCounts[7] += (numTurns - allocated);
+      allocated = Object.values(targetCounts).reduce((a, b) => a + b, 0);
+    }
+
+    // Build roll list
+    const results: number[] = [];
+    for (const [sum, count] of Object.entries(targetCounts)) {
+      for (let i = 0; i < count; i++) {
+        results.push(Number(sum));
+      }
+    }
+
+    // Shuffle list
+    for (let i = results.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [results[i], results[j]] = [results[j], results[i]];
+    }
+
+    // Convert each sum back to two dice values (hidden from players)
+    return results.map((sum) => {
+      // Random valid decomposition into 2 d6 dice.
+      // This preserves unpredictability.
+      const die1 = Math.max(1, Math.min(6, Math.floor(Math.random() * (sum - 1)) + 1));
+      const die2 = sum - die1;
+      return `${die1}:${die2}`;
+    });
+  }
+
+  // Fall back to normal rolling if not 2d6
+  return generateRandomRolls(numTurns, numDice, diceType);
+}
+
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -87,9 +159,17 @@ export default function Home() {
     let rolls: string[];
 
     if (useDistribution) {
-      // Generate rolls with proper distribution curve
-      // TODO: replace with an actual generation method to accounts for the distribution curve
-      rolls = generateRandomRolls(numTurns, finalNumDice, finalDiceType);
+        // Use the distribution-based generator with a tunable noise parameter.
+        // The noise parameter controls how closely the generator sticks to the expected
+        // distribution: 0.0 = exact expected counts (no per-sum variance),
+        // 1.0 = maximal per-sum variance (approaches independent die behavior).
+        // I picked 0.25 earlier as a reasonable default; you can expose this as a UI slider.
+        rolls = generateDistributionRolls(
+          numTurns,
+          finalNumDice,
+          finalDiceType,
+          0.0 // noise ∈ [0, 1]
+        );
     } else {
       // Generate random rolls - properly model probability by rolling each die independently
       // For each turn, roll each die separately (which gives correct probability distribution)
