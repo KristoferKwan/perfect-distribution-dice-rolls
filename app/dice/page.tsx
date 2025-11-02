@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
-export default function DicePage() {
+function DiceContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [rolls, setRolls] = useState<number[][]>([]);
@@ -418,5 +418,17 @@ export default function DicePage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function DicePage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="text-lg">Loading...</div>
+      </div>
+    }>
+      <DiceContent />
+    </Suspense>
   );
 }
