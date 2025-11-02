@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
-export default function StatsPage() {
+function StatsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [showExpectedOverlay, setShowExpectedOverlay] = useState(false);
@@ -327,5 +327,17 @@ export default function StatsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function StatsPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="text-lg">Loading...</div>
+      </div>
+    }>
+      <StatsContent />
+    </Suspense>
   );
 }
